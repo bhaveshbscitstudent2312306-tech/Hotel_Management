@@ -34,17 +34,49 @@ const BookingPage = () => {
     if (nights < 1) { toast.error('Check-out must be after check-in'); return; }
     setBooking(true);
     try {
-      // Demo payment
-      const payRes = await API.post('/payments/create-intent', { amount: totalPrice });
-      await API.post('/bookings', {
-        room: roomId, hotel: room.hotel?._id || room.hotel,
-        checkIn, checkOut, guests, totalPrice,
-        paymentId: payRes.data.paymentIntentId, specialRequests
+      const { data } = await API.post('/payments/create-razorpay-order', { amount: totalPrice });
+      
+      const options = {
+        key: data.keyId,
+        amount: data.amount,
+        currency: data.currency,
+        name: "Hotel Management",
+        description: `Booking for ${room.title}`,
+        order_id: data.orderId,
+        handler: async function (response) {
+          try {
+            await API.post('/bookings', {
+              room: roomId, hotel: room.hotel?._id || room.hotel,
+              checkIn, checkOut, guests, totalPrice,
+              paymentId: response.razorpay_payment_id, specialRequests
+            });
+            toast.success('Booking confirmed! Invoice sent to your email.');
+            navigate('/bookings');
+          } catch (err) {
+            toast.error(err.response?.data?.message || 'Booking creation failed');
+          }
+          setBooking(false);
+        },
+        prefill: {
+          name: user?.name || "Guest",
+          email: user?.email || "guest@example.com",
+          contact: "9999999999"
+        },
+        theme: {
+          color: "#2563eb"
+        }
+      };
+
+      const rzp1 = new window.Razorpay(options);
+      rzp1.on('payment.failed', function (response){
+        toast.error('Payment failed. Please try again.');
+        setBooking(false);
       });
-      toast.success('Booking confirmed!');
-      navigate('/bookings');
-    } catch (err) { toast.error(err.response?.data?.message || 'Booking failed'); }
-    setBooking(false);
+      rzp1.open();
+    } catch (err) { 
+      toast.error(err.response?.data?.message || 'Payment initialization failed'); 
+      setBooking(false);
+    }
   };
 
   if (loading) return <div className="min-h-screen bg-dark flex items-center justify-center pt-20"><div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>;
@@ -135,7 +167,7 @@ const BookingPage = () => {
                 className="w-full mt-6 py-3 rounded-lg gradient-primary text-white font-semibold hover:opacity-90 disabled:opacity-50 flex items-center justify-center gap-2 transition-opacity">
                 <HiOutlineCreditCard /> {booking ? 'Processing...' : 'Confirm & Pay'}
               </button>
-              <p className="text-xs text-slate-500 text-center mt-3">Demo mode - no real payment required</p>
+              <p className="text-xs text-slate-500 text-center mt-3">Test mode - secure Razorpay payment</p>
             </div>
           </div>
         </div>

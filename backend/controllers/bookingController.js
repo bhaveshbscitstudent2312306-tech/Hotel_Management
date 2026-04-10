@@ -35,10 +35,58 @@ exports.createBooking = asyncHandler(async (req, res) => {
     specialRequests
   });
 
+const nodemailer = require('nodemailer');
+
+const sendInvoiceEmail = async (booking, userEmail, userName) => {
+  try {
+    let testAccount = await nodemailer.createTestAccount();
+    let transporter = nodemailer.createTransport({
+      host: "smtp.ethereal.email",
+      port: 587,
+      secure: false,
+      auth: {
+        user: testAccount.user,
+        pass: testAccount.pass,
+      },
+    });
+
+    let info = await transporter.sendMail({
+      from: '"Hotel Management" <noreply@hotelmanagement.com>',
+      to: userEmail,
+      subject: `Invoice for your booking at ${booking.hotel.name}`,
+      html: `
+        <h2>Thanks for booking with us!</h2>
+        <p>Hi ${userName}, your booking is confirmed.</p>
+        <h3>Invoice Details:</h3>
+        <ul>
+          <li><strong>Hotel:</strong> ${booking.hotel.name}</li>
+          <li><strong>Room:</strong> ${booking.room.title}</li>
+          <li><strong>Check In:</strong> ${new Date(booking.checkIn).toLocaleDateString()}</li>
+          <li><strong>Check Out:</strong> ${new Date(booking.checkOut).toLocaleDateString()}</li>
+          <li><strong>Guests:</strong> ${booking.guests}</li>
+          <li><strong>Total Paid:</strong> ₹${booking.totalPrice}</li>
+          <li><strong>Payment ID:</strong> ${booking.paymentId}</li>
+        </ul>
+        <p>We look forward to hosting you!</p>
+      `,
+    });
+
+    console.log("Invoice Email sent: %s", info.messageId);
+    console.log("Preview URL: %s", nodemailer.getTestMessageUrl(info));
+  } catch (error) {
+    console.error("Email sending failed:", error);
+  }
+};
+
   await booking.populate([
     { path: 'room', select: 'title type price' },
     { path: 'hotel', select: 'name location' }
   ]);
+
+  if (booking.paymentStatus === 'paid') {
+    // Fire and forget email
+    sendInvoiceEmail(booking, req.user.email, req.user.name);
+  }
 
   res.status(201).json({ success: true, booking });
 });

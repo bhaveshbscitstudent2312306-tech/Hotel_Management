@@ -60,3 +60,40 @@ exports.confirmPayment = asyncHandler(async (req, res) => {
 
   res.json({ success: true, status: 'succeeded' });
 });
+
+// @desc    Create Razorpay Order
+// @route   POST /api/payments/create-razorpay-order
+exports.createRazorpayOrder = asyncHandler(async (req, res) => {
+  const { amount } = req.body;
+  if (!amount || amount <= 0) {
+    res.status(400);
+    throw new Error('Invalid amount');
+  }
+
+  const Razorpay = require('razorpay');
+  const razorpay = new Razorpay({
+    key_id: process.env.RAZORPAY_KEY_ID,
+    key_secret: process.env.RAZORPAY_KEY_SECRET,
+  });
+
+  const options = {
+    amount: Math.round(amount * 100), // amount in the smallest currency unit
+    currency: "INR",
+    receipt: "receipt_order_" + Date.now(),
+  };
+
+  try {
+    const order = await razorpay.orders.create(options);
+    res.json({
+      success: true,
+      orderId: order.id,
+      amount: order.amount,
+      currency: order.currency,
+      keyId: process.env.RAZORPAY_KEY_ID
+    });
+  } catch (error) {
+    console.error('Razorpay Error:', error);
+    res.status(500);
+    throw new Error('Some error occured creating Razorpay order');
+  }
+});
