@@ -44,6 +44,7 @@ const HostDashboard = () => {
   });
   const [showHotelForm, setShowHotelForm] = useState(false);
   const [showRoomForm, setShowRoomForm] = useState(false);
+  const [bookingSearch, setBookingSearch] = useState("");
 
   useEffect(() => {
     loadData();
@@ -66,16 +67,56 @@ const HostDashboard = () => {
     .filter((b) => b.status === "confirmed" || b.status === "completed")
     .reduce((acc, b) => acc + b.totalPrice, 0);
 
+  const filteredBookings = bookings.filter((b) => {
+    const query = bookingSearch.toLowerCase();
+    return (
+      b.guest?.name?.toLowerCase().includes(query) ||
+      b.guest?.email?.toLowerCase().includes(query) ||
+      b.hotel?.name?.toLowerCase().includes(query) ||
+      b.room?.title?.toLowerCase().includes(query) ||
+      b.room?.type?.toLowerCase().includes(query) ||
+      b.status?.toLowerCase().includes(query)
+    );
+  });
+
   const handleHotelSubmit = async (e) => {
     e.preventDefault();
+
+    const requiredFields = [
+      { key: "name", label: "Hotel Name" },
+      { key: "description", label: "Description" },
+      { key: "address", label: "Address" },
+      { key: "city", label: "City" },
+      { key: "state", label: "State" },
+      { key: "country", label: "Country" },
+      { key: "amenities", label: "Amenities" },
+    ];
+
+    for (const field of requiredFields) {
+      if (!hotelForm[field.key] || !hotelForm[field.key].toString().trim()) {
+        toast.error(`${field.label} is required`);
+        return;
+      }
+    }
+
+    if (!editHotel && selectedImages.length === 0) {
+      toast.error("Please upload at least one hotel image");
+      return;
+    }
+
+    if (selectedImages.length > 5) {
+      toast.error("Maximum 5 images allowed");
+      return;
+    }
+
     try {
       const formData = new FormData();
-      formData.append("name", hotelForm.name);
-      formData.append("description", hotelForm.description);
-      formData.append("location[address]", hotelForm.address);
-      formData.append("location[city]", hotelForm.city);
-      formData.append("location[state]", hotelForm.state);
-      formData.append("location[country]", hotelForm.country);
+      formData.append("name", hotelForm.name.trim());
+      formData.append("description", hotelForm.description.trim());
+      formData.append("location[address]", hotelForm.address.trim());
+      formData.append("location[city]", hotelForm.city.trim());
+      formData.append("location[state]", hotelForm.state.trim());
+      formData.append("location[country]", hotelForm.country.trim());
       if (hotelForm.amenities) {
         hotelForm.amenities
           .split(",")
@@ -124,9 +165,13 @@ const HostDashboard = () => {
 
   const handleRoomSubmit = async (e) => {
     e.preventDefault();
+    const title =
+      roomForm.title?.trim() ||
+      `${roomForm.type.charAt(0).toUpperCase() + roomForm.type.slice(1)} Room`;
     try {
       await API.post("/rooms", {
         ...roomForm,
+        title,
         price: Number(roomForm.price),
         capacity: Number(roomForm.capacity),
         amenities: roomForm.amenities
@@ -276,7 +321,7 @@ const HostDashboard = () => {
             ].map((s, i) => (
               <div key={i} className="glass rounded-xl p-6">
                 <div
-                  className={`w-12 h-12 rounded-xl bg-gradient-to-r ${s.color} flex items-center justify-center text-white text-xl mb-3`}
+                  className={`w-12 h-12 rounded-xl bg-linear-to-r ${s.color} flex items-center justify-center text-white text-xl mb-3`}
                 >
                   {s.icon}
                 </div>
@@ -299,13 +344,13 @@ const HostDashboard = () => {
                   {editHotel ? "Edit Hotel" : "Add New Hotel"}
                 </h3>
                 {[
-                  ["name", "Hotel Name"],
-                  ["description", "Description"],
-                  ["address", "Address"],
-                  ["city", "City"],
-                  ["state", "State"],
-                  ["country", "Country"],
-                  ["amenities", "Amenities (comma separated)"],
+                  ["name", "Hotel Name *"],
+                  ["description", "Description *"],
+                  ["address", "Address *"],
+                  ["city", "City *"],
+                  ["state", "State *"],
+                  ["country", "Country *"],
+                  ["amenities", "Amenities (comma separated) *"],
                 ].map(([k, l]) => (
                   <div
                     key={k}
@@ -335,7 +380,7 @@ const HostDashboard = () => {
                         onChange={(e) =>
                           setHotelForm({ ...hotelForm, [k]: e.target.value })
                         }
-                        required={k !== "state" && k !== "amenities"}
+                        required
                         className="w-full px-4 py-2 bg-dark-lighter rounded-lg border border-slate-600 text-white text-sm focus:border-primary focus:outline-none"
                       />
                     )}
@@ -343,7 +388,7 @@ const HostDashboard = () => {
                 ))}
                 <div className="md:col-span-2">
                   <label className="text-xs text-slate-400 mb-1 block">
-                    Hotel Images (Max 5)
+                    Hotel Images (Max 5) *
                   </label>
                   <input
                     type="file"
@@ -486,7 +531,7 @@ const HostDashboard = () => {
               >
                 <div>
                   <label className="text-xs text-slate-400 mb-1 block">
-                    Hotel
+                    Hotel *
                   </label>
                   <select
                     value={roomForm.hotel}
@@ -506,27 +551,14 @@ const HostDashboard = () => {
                 </div>
                 <div>
                   <label className="text-xs text-slate-400 mb-1 block">
-                    Title
-                  </label>
-                  <input
-                    type="text"
-                    value={roomForm.title}
-                    onChange={(e) =>
-                      setRoomForm({ ...roomForm, title: e.target.value })
-                    }
-                    required
-                    className="w-full px-4 py-2 bg-dark-lighter rounded-lg border border-slate-600 text-white text-sm focus:border-primary focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-slate-400 mb-1 block">
-                    Type
+                    Type *
                   </label>
                   <select
                     value={roomForm.type}
                     onChange={(e) =>
                       setRoomForm({ ...roomForm, type: e.target.value })
                     }
+                    required
                     className="w-full px-4 py-2 bg-dark-lighter rounded-lg border border-slate-600 text-white text-sm focus:border-primary focus:outline-none"
                   >
                     {[
@@ -544,7 +576,7 @@ const HostDashboard = () => {
                 </div>
                 <div>
                   <label className="text-xs text-slate-400 mb-1 block">
-                    Price/Night (₹)
+                    Price/Night (₹) *
                   </label>
                   <input
                     type="number"
@@ -558,7 +590,7 @@ const HostDashboard = () => {
                 </div>
                 <div>
                   <label className="text-xs text-slate-400 mb-1 block">
-                    Capacity
+                    Capacity *
                   </label>
                   <input
                     type="number"
@@ -567,12 +599,13 @@ const HostDashboard = () => {
                       setRoomForm({ ...roomForm, capacity: e.target.value })
                     }
                     min={1}
+                    required
                     className="w-full px-4 py-2 bg-dark-lighter rounded-lg border border-slate-600 text-white text-sm focus:border-primary focus:outline-none"
                   />
                 </div>
                 <div>
                   <label className="text-xs text-slate-400 mb-1 block">
-                    Amenities (comma separated)
+                    Amenities (comma separated) *
                   </label>
                   <input
                     type="text"
@@ -580,6 +613,7 @@ const HostDashboard = () => {
                     onChange={(e) =>
                       setRoomForm({ ...roomForm, amenities: e.target.value })
                     }
+                    required
                     className="w-full px-4 py-2 bg-dark-lighter rounded-lg border border-slate-600 text-white text-sm focus:border-primary focus:outline-none"
                     placeholder="AC, TV, Mini Bar"
                   />
@@ -607,12 +641,37 @@ const HostDashboard = () => {
         {/* Bookings Tab */}
         {tab === "bookings" && (
           <div className="space-y-4">
-            {bookings.length === 0 ? (
+            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+              <div>
+                <h2 className="text-xl font-semibold text-white">Bookings</h2>
+                <p className="text-slate-400 text-sm">
+                  Search bookings by guest, hotel, room or status.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  value={bookingSearch}
+                  onChange={(e) => setBookingSearch(e.target.value)}
+                  placeholder="Search bookings..."
+                  className="w-full md:w-80 px-4 py-3 bg-slate-900 border border-slate-700 text-white rounded-xl focus:border-primary focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setBookingSearch("")}
+                  className="px-4 py-3 rounded-xl border border-slate-700 text-slate-400 hover:text-white hover:border-primary transition-colors"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+            {filteredBookings.length === 0 ? (
               <p className="text-slate-400 text-center py-10">
-                No bookings yet.
+                {bookingSearch
+                  ? "No bookings match your search."
+                  : "No bookings yet."}
               </p>
             ) : (
-              bookings.map((b) => (
+              filteredBookings.map((b) => (
                 <div key={b._id} className="glass rounded-xl p-5">
                   <div className="flex flex-col md:flex-row justify-between gap-3">
                     <div>

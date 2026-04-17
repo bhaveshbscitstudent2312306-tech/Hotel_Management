@@ -1,23 +1,33 @@
-const User = require('../models/User');
-const asyncHandler = require('express-async-handler');
+const User = require("../models/User");
+const asyncHandler = require("express-async-handler");
 
 // @desc    Register user
 // @route   POST /api/auth/register
 exports.register = asyncHandler(async (req, res) => {
   const { name, email, password, role } = req.body;
 
+  if (/[0-9]/.test(name)) {
+    res.status(400);
+    throw new Error("Name cannot contain numbers");
+  }
+
+  if (email !== email.toLowerCase()) {
+    res.status(400);
+    throw new Error("Email must be all lowercase");
+  }
+
   const userExists = await User.findOne({ email });
   if (userExists) {
     res.status(400);
-    throw new Error('User already exists');
+    throw new Error("User already exists");
   }
 
   const user = await User.create({
     name,
     email,
     password,
-    role: role || 'guest',
-    isApproved: role === 'host' ? false : true
+    role: role || "guest",
+    isApproved: role === "host" ? false : true,
   });
 
   const token = user.getSignedJwtToken();
@@ -31,8 +41,8 @@ exports.register = asyncHandler(async (req, res) => {
       email: user.email,
       role: user.role,
       avatar: user.avatar,
-      isApproved: user.isApproved
-    }
+      isApproved: user.isApproved,
+    },
   });
 });
 
@@ -43,24 +53,24 @@ exports.login = asyncHandler(async (req, res) => {
 
   if (!email || !password) {
     res.status(400);
-    throw new Error('Please provide email and password');
+    throw new Error("Please provide email and password");
   }
 
-  const user = await User.findOne({ email }).select('+password');
+  const user = await User.findOne({ email }).select("+password");
   if (!user) {
     res.status(401);
-    throw new Error('Invalid credentials');
+    throw new Error("Invalid credentials");
   }
 
-  if (user.isBlocked) {
+  if (user.isBlocked && user.role !== "admin") {
     res.status(403);
-    throw new Error('Your account has been blocked. Contact admin.');
+    throw new Error("Your account has been blocked. Contact admin.");
   }
 
   const isMatch = await user.matchPassword(password);
   if (!isMatch) {
     res.status(401);
-    throw new Error('Invalid credentials');
+    throw new Error("Invalid credentials");
   }
 
   const token = user.getSignedJwtToken();
@@ -75,8 +85,8 @@ exports.login = asyncHandler(async (req, res) => {
       role: user.role,
       avatar: user.avatar,
       phone: user.phone,
-      isApproved: user.isApproved
-    }
+      isApproved: user.isApproved,
+    },
   });
 });
 
@@ -105,15 +115,15 @@ exports.updateProfile = asyncHandler(async (req, res) => {
 // @route   PUT /api/auth/password
 exports.changePassword = asyncHandler(async (req, res) => {
   const { currentPassword, newPassword } = req.body;
-  const user = await User.findById(req.user._id).select('+password');
+  const user = await User.findById(req.user._id).select("+password");
 
   const isMatch = await user.matchPassword(currentPassword);
   if (!isMatch) {
     res.status(400);
-    throw new Error('Current password is incorrect');
+    throw new Error("Current password is incorrect");
   }
 
   user.password = newPassword;
   await user.save();
-  res.json({ success: true, message: 'Password updated successfully' });
+  res.json({ success: true, message: "Password updated successfully" });
 });
