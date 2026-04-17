@@ -56,12 +56,7 @@ npm install
 npm run dev      # Start on port 5173
 ```
 
-### Demo Credentials
-| Role  | Email             | Password  |
-|-------|-------------------|-----------|
-| Admin | admin@hotel.com   | admin123  |
-| Host  | host@hotel.com    | host123   |
-| Guest | guest@hotel.com   | guest123  |
+
 
 ## Environment Variables (backend/.env)
 ```
